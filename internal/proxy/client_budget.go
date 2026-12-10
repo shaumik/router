@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"weave-os/router/internal/providers"
 	"weave-os/router/internal/requestcontext"
 	"weave-os/router/internal/router"
 	"weave-os/router/internal/router/catalog"
@@ -37,7 +38,7 @@ func resolveClientBudget(clientIdentity requestcontext.ClientIdentity, headers h
 	if rest, ok := strings.CutPrefix(model, "anthropic/"); ok {
 		model = rest
 	}
-	if _, known := catalog.ByID(model); !known || !strings.HasPrefix(model, "claude-") {
+	if m, known := catalog.ByID(model); !known || m.PrimaryProvider() != providers.ProviderAnthropic {
 		return budget
 	}
 	if budget.InboundContext1M && !hadVariant && router.Lookup(model).Supports(router.CapExtendedContext) {

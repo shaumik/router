@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"weave-os/router/internal/dispatch"
+	"weave-os/router/internal/providers"
 	"weave-os/router/internal/requestcontext"
 	"weave-os/router/internal/router"
+	"weave-os/router/internal/router/catalog"
 	"weave-os/router/internal/translate"
 
 	"github.com/stretchr/testify/assert"
@@ -68,6 +70,26 @@ func TestResolveClientBudget(t *testing.T) {
 			assert.Equal(t, wantEvidence, got.Evidence, "private settings/account caps are never represented as measured thresholds")
 		})
 	}
+}
+
+func TestResolveClientBudgetFollowsCatalogPrimaryProvider(t *testing.T) {
+	clientIdentity := ClientIdentity{ClientApp: requestcontext.ClientAppClaudeCode, UserAgent: budgetTestUserAgent}
+	anthropicModels := 0
+	for _, m := range catalog.Models {
+		anthropic := m.PrimaryProvider() == providers.ProviderAnthropic
+		if anthropic {
+			anthropicModels++
+		}
+		got := resolveClientBudget(clientIdentity, nil, m.ID, false)
+		if anthropic {
+			assert.Equal(t, router.ClientBudgetHarnessDefault, got.Evidence, m.ID)
+			assert.Equal(t, 200_000, got.DefaultWindow, m.ID)
+			continue
+		}
+		assert.Equal(t, router.ClientBudgetUnknown, got.Evidence, m.ID)
+		assert.Zero(t, got.DefaultWindow, m.ID)
+	}
+	assert.Positive(t, anthropicModels)
 }
 
 func TestClientBudgetDoesNotUseRouterAddedBeta(t *testing.T) {
